@@ -44,6 +44,29 @@ source_dir_expected = os.path.join(".", "tests", "data.expected")
 source_files = ["B2LIN.BAS"]
 
 
+def test_that_it_decodes_thomson_diacritics_as_utf8(tmp_path):
+    source = tmp_path / "ACCENTS.BAS"
+    source.write_bytes(
+        b'\r10 PRINT "\x16Ae\x16Be"\r\n'
+        b'20 PRINT "\x16Ca\x16Hi\x16Kc\x16Au\x16BE\x16CO\x16HU\x16KC"'
+    )
+    with patch.object(sys, "argv", ["prog", f"{source},a"]):
+        assert BasicToListingCli().run() == 0
+    assert source.with_suffix(".lst").read_bytes() == (
+        '10 PRINT "èé"\n20 PRINT "âïçùÉÔÜÇ"\n'.encode("utf-8")
+    )
+
+
+def test_that_it_preserves_unknown_and_incomplete_accents(tmp_path):
+    source = tmp_path / "PARTIAL.BAS"
+    source.write_bytes(b"10 REM \x16Ze\x16Ka\x16Bc\x16B\re\x16Be\x16")
+    with patch.object(sys, "argv", ["prog", "--dos", f"{source},a"]):
+        assert BasicToListingCli().run() == 0
+    assert source.with_suffix(".lst").read_bytes() == (
+        b"10 REM \x16Ze\x16Ka\x16Bc\x16B\r\ne\xc3\xa9\x16\r\n"
+    )
+
+
 def test_that_it_uses_unix_newlines_by_default():
     tmp_dir = initializeTmpWorkspace(
         [os.path.join(source_dir, f) for f in source_files]
