@@ -22,6 +22,21 @@ If not, see <https://www.gnu.org/licenses/>.
 import sys
 import re
 from argparse import ArgumentParser, RawDescriptionHelpFormatter
+from unicodedata import normalize
+
+# Thomson BASIC encodes an accented letter as ACC (0x16), accent, letter.
+_DIACRITICS = {
+    "A": "\u0300",  # grave
+    "B": "\u0301",  # acute
+    "C": "\u0302",  # circumflex
+    "H": "\u0308",  # diaeresis
+    "K": "\u0327",  # cedilla
+}
+
+
+def _decodeDiacritic(match: re.Match[bytes]) -> bytes:
+    accent, letter = match[1].decode("ascii")
+    return normalize("NFC", letter + _DIACRITICS[accent]).encode("utf-8")
 
 
 def createArgParser() -> ArgumentParser:
@@ -87,6 +102,9 @@ class BasicToListingCli:
             with open(source, "rb") as f:
                 data = f.read()
             if asciiMode:
+                data = re.sub(
+                    rb"\x16([ABCH][aeiouAEIOU]|K[cC])", _decodeDiacritic, data
+                )
                 with open(source[:-3] + "lst", "wb") as lst:
                     lineOfCodeLength = 0
                     for byte in data:
